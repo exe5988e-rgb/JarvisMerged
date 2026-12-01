@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.rememberMotionEnabled
 
 private val Magenta    = Color(0xFFE040FB)
@@ -152,13 +153,14 @@ fun HealDashboardScreen(
                 }
                 if (state.logs.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
-                    Text("${state.logs.size} lines", fontSize = 10.sp, color = White40, fontFamily = FontFamily.Monospace)
+                    Text("${state.logs.size} lines", fontSize = JarvisType.Meta, color = White40, fontFamily = FontFamily.Monospace)
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick        = vm::clearLogs,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
                     ) {
-                        Text("Clear", fontSize = 11.sp, color = White40)
+                        Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }
                 }
             }

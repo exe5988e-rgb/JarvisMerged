@@ -58,6 +58,7 @@ import com.jarvismini.ui.theme.JarvisBlue
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisMotion
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.JarvisTextPrimary
 import com.jarvismini.ui.theme.JarvisTextSecondary
 import com.jarvismini.ui.theme.pressScale
@@ -469,7 +470,7 @@ private fun ChatBubble(msg: ChatMessage, thinking: Boolean, announce: Boolean) {
                 text = if (msg.isUser) "YOU" else "JARVIS",
                 color = JarvisTextSecondary,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontSize = JarvisType.Meta,
                 letterSpacing = 1.5.sp
             )
             Spacer(modifier = Modifier.height(2.dp))

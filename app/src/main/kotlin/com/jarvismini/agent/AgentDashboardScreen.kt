@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlinx.coroutines.launch
 
@@ -173,18 +174,20 @@ fun AgentDashboardScreen(
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick        = vm::clearLogs,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
                     ) {
-                        Text("Clear", fontSize = 11.sp, color = White40)
+                        Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }
                     Spacer(Modifier.width(4.dp))
                     TextButton(
                         onClick        = { vm.speakResult(context) },
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
                     ) {
                         Icon(Icons.Default.VolumeUp, null, tint = Cyan, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Speak", fontSize = 11.sp, color = Cyan)
+                        Text("Speak", fontSize = JarvisType.Label, color = Cyan)
                     }
                 }
             }
@@ -313,7 +316,7 @@ private fun TaskInputSection(
         OutlinedTextField(
             value         = state.deviceInput,
             onValueChange = onDevice,
-            label         = { Text("Device", color = White40, fontSize = 11.sp) },
+            label         = { Text("Device", color = White40, fontSize = JarvisType.Label) },
             singleLine    = true,
             modifier      = Modifier.fillMaxWidth(),
             colors        = agentFieldColors(),
