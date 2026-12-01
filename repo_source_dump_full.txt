@@ -3082,7 +3082,7 @@ private fun TaskInputSection(
                     OutlinedButton(
                         onClick  = onResume,
                         colors   = ButtonDefaults.outlinedButtonColors(contentColor = Green),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -3092,7 +3092,7 @@ private fun TaskInputSection(
                     OutlinedButton(
                         onClick  = onPause,
                         colors   = ButtonDefaults.outlinedButtonColors(contentColor = Yellow),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Pause, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -3104,7 +3104,7 @@ private fun TaskInputSection(
                 OutlinedButton(
                     onClick  = onStop,
                     colors   = ButtonDefaults.outlinedButtonColors(contentColor = Red),
-                    modifier = Modifier.height(38.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.Stop, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -3118,7 +3118,7 @@ private fun TaskInputSection(
                         containerColor = Cyan,
                         contentColor   = BgDark
                     ),
-                    modifier = Modifier.height(38.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -3172,17 +3172,9 @@ private fun AgentLogLineRow(log: LogLine) {
 // Session 17: paused param added — dot turns yellow when paused
 @Composable
 private fun ServerStatusDot(online: Boolean, running: Boolean, paused: Boolean = false) {
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val pulsed by pulse.animateFloat(
-        initialValue = 0.4f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation  = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "dotAlpha"
-    )
-    // decorative pulse is dropped under reduced motion / battery saver
-    val alpha = if (rememberMotionEnabled()) pulsed else 1f
+    // decorative pulse: composed only while visible and motion is allowed
+    val animate = rememberMotionEnabled() && online && (paused || running)
+    val alpha = if (animate) agentDotPulseAlpha() else 1f
     val color = when {
         !online -> Red
         paused  -> Yellow.copy(alpha = alpha)
@@ -3202,6 +3194,20 @@ private fun ServerStatusDot(online: Boolean, running: Boolean, paused: Boolean =
             .clip(CircleShape)
             .background(color)
     )
+}
+
+@Composable
+private fun agentDotPulseAlpha(): Float {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.4f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation  = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dotAlpha"
+    )
+    return alpha
 }
 
 @Composable
@@ -4006,7 +4012,7 @@ private fun HealInputSection(
             Spacer(Modifier.height(6.dp))
             Text(
                 "⚠ Agent server offline — run start_jarvis_services.sh on Phone A",
-                color = Yellow, fontSize = 10.sp, fontFamily = FontFamily.Monospace
+                color = Yellow, fontSize = 12.sp, fontFamily = FontFamily.Monospace
             )
         }
     }
@@ -4015,14 +4021,9 @@ private fun HealInputSection(
 
 @Composable
 private fun HealStatusDot(online: Boolean, healing: Boolean) {
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val pulsed by pulse.animateFloat(
-        initialValue  = 0.4f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
-        label = "dotAlpha"
-    )
-    // decorative pulse is dropped under reduced motion / battery saver
-    val alpha = if (rememberMotionEnabled()) pulsed else 1f
+    // decorative pulse: composed only while visible and motion is allowed
+    val animate = rememberMotionEnabled() && online && healing
+    val alpha = if (animate) healDotPulseAlpha() else 1f
     val color = when {
         !online -> Red
         healing -> Magenta.copy(alpha = alpha)
@@ -4040,6 +4041,17 @@ private fun HealStatusDot(online: Boolean, healing: Boolean) {
             .clip(CircleShape)
             .background(color)
     )
+}
+
+@Composable
+private fun healDotPulseAlpha(): Float {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val alpha by pulse.animateFloat(
+        initialValue  = 0.4f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "dotAlpha"
+    )
+    return alpha
 }
 
 
@@ -5882,6 +5894,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -5943,6 +5957,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -6163,7 +6178,7 @@ private fun ConvoRoster(state: ConvoUiState) {
                     Text(
                         if (agent.online) "online" else formatLastSeen(agent.lastSeen, state.now),
                         color = CvWhite40,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                     )
                 }
             }
@@ -6180,12 +6195,16 @@ private fun ConvoChip(
 ) {
     val shape = RoundedCornerShape(16.dp)
     val interaction = remember { MutableInteractionSource() }
+    // indication = null hides the default focus highlight, so draw a ring for keyboard /
+    // switch-access focus (WCAG 2.4.7).
+    val focused by interaction.collectIsFocusedAsState()
     // The visible pill stays compact; the outer Box gives a 48dp touch target and carries
     // role + selected state so TalkBack reads "Filter, selected, radio button".
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .pressScale(interaction)
+            .then(if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = role, onClick = onClick)
             .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
@@ -6358,7 +6377,7 @@ private fun ConvoSearchPanel(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "#${hit.id} · " + timeFormat.format(Date(hit.createdAt)),
-                                color = CvWhite40, fontSize = 10.sp,
+                                color = CvWhite40, fontSize = 11.sp,
                             )
                         }
                     }
@@ -6383,6 +6402,10 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 .background(if (mine) CvMine else CvCard)
                 .border(1.dp, if (bubble.hasUnread) CvYellow.copy(alpha = 0.35f) else CvDim, shape)
                 .clickable(role = Role.Button, onClickLabel = "Show read receipts", onClick = onClick)
+                // unread is otherwise shown only by a faint border colour
+                .semantics {
+                    if (bubble.hasUnread) stateDescription = "Unread by ${bubble.unreadBy.size}"
+                }
                 .padding(10.dp),
         ) {
             if (!mine) {
@@ -6401,7 +6424,7 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 Text(
                     (if (to.isEmpty()) "" else "to $to · ") + timeFormat.format(Date(bubble.createdAt)),
                     color = CvWhite40,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                 )
                 if (bubble.receipts.isNotEmpty()) {
                     Spacer(Modifier.width(4.dp))
@@ -6551,9 +6574,16 @@ private fun ConvoSettingsDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // whole row toggles and is announced as one labelled switch, 48dp minimum
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = notify, role = Role.Switch, onValueChange = { notify = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("Message notifications", modifier = Modifier.weight(1f))
-                    Switch(checked = notify, onCheckedChange = { notify = it })
+                    Switch(checked = notify, onCheckedChange = null)
                 }
                 if (notify && !systemAllows) {
                     Text(
@@ -7489,6 +7519,55 @@ object AccessibilityRepair {
         }
     }
 
+    // ── Guarded app: Checkmate ────────────────────────────────────────────────────────────
+    // Force Stop / "Boost now" makes Android drop Checkmate's accessibility service, and a
+    // force-stopped Checkmate cannot repair itself. This process can, because JarvisMerged
+    // also holds WRITE_SECURE_SETTINGS. Merge-only: other entries are never removed.
+    private const val GUARDED_PKG = "com.checkmate"
+    private const val GUARDED_CLASS = "com.checkmate.automation.AppAutomationService"
+
+    /** Checkmate publishes the end of a guardian-PIN unlock / remote-override window here (epoch ms). */
+    private const val GUARD_OVERRIDE_KEY = "checkmate_guard_override_until"
+
+    private fun guardedComponent() = ComponentName(GUARDED_PKG, GUARDED_CLASS).flattenToString()
+
+    private fun guardedInstalled(app: Context): Boolean = try {
+        app.packageManager.getPackageInfo(GUARDED_PKG, 0); true
+    } catch (_: Exception) { false }
+
+    /** True while the guardian has legitimately opened a disable/uninstall window. Never throws. */
+    fun guardianOverrideActive(app: Context): Boolean = try {
+        val until = Settings.Secure.getString(app.contentResolver, GUARD_OVERRIDE_KEY)?.toLongOrNull() ?: 0L
+        System.currentTimeMillis() < until
+    } catch (_: Exception) { false }
+
+    /**
+     * Re-adds Checkmate's accessibility service if it was dropped, unless the guardian has an
+     * active override window. Returns true only when it actually restored the entry.
+     * Merge-only; never throws.
+     */
+    fun ensureGuardedEnabled(context: Context): Boolean {
+        val app = context.applicationContext
+        try {
+            if (!guardedInstalled(app)) return false
+            if (guardedComponent() in enabledSet(app)) return false
+            if (guardianOverrideActive(app)) return false
+            if (!canRepair(app)) return false
+            val cr = app.contentResolver
+            val current = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            val merged = (current.split(':').map { it.trim() }.filter { it.isNotEmpty() } + guardedComponent())
+                .distinct().joinToString(":")
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, merged)
+            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            val ok = guardedComponent() in enabledSet(app)
+            Log.i(TAG, "guarded repair ok=$ok")
+            return ok
+        } catch (e: Exception) {
+            Log.w(TAG, "guarded repair failed: ${e.javaClass.simpleName}")
+            return false
+        }
+    }
+
     private fun enabledSet(app: Context): Set<String> {
         val raw = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         // Android may store either the short (pkg/.Cls) or flattened (pkg/pkg.Cls) form; normalise both.
@@ -7542,10 +7621,32 @@ object SelfHealWatchdog {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        installGuardCheck(app)
         scope.launch {
             while (true) {
                 delay(CHECK_MS)
                 try { check(app) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    // Guarded-app check: one cheap Settings read every 30 s; only writes when Checkmate's
+    // accessibility entry is actually missing and no guardian override is open.
+    private const val GUARD_CHECK_MS = 30_000L
+    private var guardInstalled = false
+
+    fun installGuardCheck(context: Context) {
+        if (guardInstalled) return
+        guardInstalled = true
+        val app = context.applicationContext
+        scope.launch {
+            while (true) {
+                try {
+                    if (AccessibilityRepair.ensureGuardedEnabled(app)) {
+                        EventLog.add(EventType.SERVICE, "Checkmate accessibility service restored")
+                    }
+                } catch (_: Exception) {}
+                delay(GUARD_CHECK_MS)
             }
         }
     }
@@ -10190,17 +10291,7 @@ fun BootScreen(onBootComplete: () -> Unit) {
         label = "bootProgress"
     )
 
-    val infiniteRotation = rememberInfiniteTransition(label = "rotation")
-    val spin by infiniteRotation.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-    val rotation = if (motionEnabled) spin else 0f
+    val rotation = if (motionEnabled) bootSpin() else 0f
 
     LaunchedEffect(Unit) {
         bootSteps.forEach { step ->
@@ -10388,6 +10479,21 @@ fun BootProgressBar(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun bootSpin(): Float {
+    val transition = rememberInfiniteTransition(label = "rotation")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotation"
+    )
+    return angle
+}
+
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/calendar/CalendarEventCard.kt =====
 package com.jarvismini.ui.calendar
@@ -10568,7 +10674,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -10577,6 +10683,8 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import com.jarvismini.ui.theme.GlassSurface
+import com.jarvismini.ui.theme.JarvisBackground
+import com.jarvismini.ui.theme.JarvisBlack
 import com.jarvismini.ui.theme.JarvisBlue
 import com.jarvismini.ui.theme.JarvisRadius
 import com.jarvismini.ui.theme.JarvisTextPrimary
@@ -10644,8 +10752,11 @@ fun DayCalendarScreen(viewModel: CalendarViewModel, onBack: () -> Unit) {
     }
     val nextEvent = events.firstOrNull { it.status == EventStatus.SCHEDULED }
 
+    // Same HUD backdrop as Debug / Termux so the glass summary strip has something to sit on.
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(JarvisBlack, JarvisBackground, JarvisBlack)))
     ) {
         // ===== TOP APP BAR WITH BACK BUTTON =====
         TopAppBar(
@@ -10666,7 +10777,7 @@ fun DayCalendarScreen(viewModel: CalendarViewModel, onBack: () -> Unit) {
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Black.copy(alpha = 0.6f)
+                containerColor = JarvisBlack.copy(alpha = 0.6f)
             )
         )
 
@@ -11349,156 +11460,138 @@ private fun AnimatedDots() {
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/checklist/ChecklistItem.kt =====
 package com.jarvismini.ui.checklist
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvismini.core.progress.ProgressBlock
 import com.jarvismini.core.routine.model.Routine
-import com.jarvismini.ui.theme.JarvisBlue
-import com.jarvismini.ui.theme.JarvisGreen
-import com.jarvismini.ui.theme.JarvisRed
+import com.jarvismini.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
+
+private enum class ItemState(val label: String, val icon: ImageVector) {
+    Pending("PENDING", Icons.Filled.Schedule),
+    Done("COMPLETED", Icons.Filled.Check),
+    Missed("MISSED", Icons.Filled.Close),
+}
 
 @Composable
 fun ChecklistItem(
     block: ProgressBlock,
     routine: Routine,
     onComplete: () -> Unit,
-    onIncomplete: () -> Unit
+    onIncomplete: () -> Unit,
+    index: Int = 0,
 ) {
-    val displayName = routine.name
-        .replace("_", " ")
-        .replaceFirstChar { it.uppercaseChar() }
+    val displayName = routine.name.replace("_", " ").replaceFirstChar { it.uppercaseChar() }
+    val state = when {
+        block.completed -> ItemState.Done
+        block.missedAt != null -> ItemState.Missed
+        else -> ItemState.Pending
+    }
+    val accent = when (state) {
+        ItemState.Done -> JarvisGreen
+        ItemState.Missed -> JarvisRed
+        ItemState.Pending -> JarvisCyan
+    }
+    val mono = FontFamily.Monospace
+    val timeStyle = androidx.compose.ui.text.TextStyle(
+        fontFamily = mono, fontSize = 12.sp, fontFeatureSettings = "tnum",
+    )
 
-    Surface(
+    // Glass only on this top-level card; actions list stays plain text (no nested glass).
+    GlassSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
-            .background(
-                color = when {
-                    block.completed -> JarvisBlue.copy(alpha = 0.1f)
-                    block.missedAt != null -> JarvisRed.copy(alpha = 0.1f)
-                    else -> Color.Black.copy(alpha = 0.5f)
-                },
-                shape = RoundedCornerShape(8.dp)
-            )
-            .border(
-                width = 1.dp,
-                color = when {
-                    block.completed -> JarvisBlue.copy(alpha = 0.6f)
-                    block.missedAt != null -> JarvisRed.copy(alpha = 0.6f)
-                    else -> JarvisBlue.copy(alpha = 0.3f)
-                },
-                shape = RoundedCornerShape(8.dp)
-            ),
-        color = Color.Transparent
+            .staggerEnter(index)
+            .semantics(mergeDescendants = true) {
+                stateDescription = state.label.lowercase()
+                contentDescription = "$displayName, ${state.label.lowercase()}, scheduled ${formatTime(block.scheduledAt)}"
+            },
+        shape = RoundedCornerShape(JarvisRadius.Card),
+        tint = accent,
     ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth()
-        ) {
-
-            Text(
-                text = displayName,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = JarvisBlue
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Column(modifier = Modifier.padding(start = 4.dp)) {
-                routine.actions.forEach { action ->
-                    val displayText = buildString {
-                        append(action.type.replace("_", " ").replaceFirstChar { it.uppercaseChar() })
-                        if (action.params.isNotEmpty()) {
-                            append(": ")
-                            append(action.params.entries.joinToString { "${it.key}=${it.value}" })
-                        }
-                    }
-                    Text(
-                        text = "• $displayText",
-                        fontSize = 12.sp,
-                        color = JarvisBlue.copy(alpha = 0.7f),
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Scheduled: ${formatTime(block.scheduledAt)}",
-                fontSize = 11.sp,
-                color = JarvisBlue.copy(alpha = 0.6f),
-                fontFamily = FontFamily.Monospace
-            )
-
-            block.completedAt?.let {
-                if (block.completed) {
-                    Text(
-                        text = "Completed: ${formatTime(it)}",
-                        fontSize = 11.sp,
-                        color = JarvisGreen.copy(alpha = 0.8f),
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
-            }
-
-            block.missedAt?.let {
+        Column(Modifier.padding(16.dp).fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // State is icon + text, never colour alone.
+                Icon(state.icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Missed: ${formatTime(it)}",
-                    fontSize = 11.sp,
-                    color = JarvisRed,
-                    fontFamily = FontFamily.Monospace
+                    displayName,
+                    modifier = Modifier.weight(1f),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = JarvisTextPrimary,
                 )
+                Text(state.label, style = timeStyle, color = accent, fontWeight = FontWeight.Bold)
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
+            routine.actions.forEach { action ->
+                val text = buildString {
+                    append(action.type.replace("_", " ").replaceFirstChar { it.uppercaseChar() })
+                    if (action.params.isNotEmpty()) {
+                        append(": ")
+                        append(action.params.entries.joinToString { "${it.key}=${it.value}" })
+                    }
+                }
+                Text("• $text", style = timeStyle, color = JarvisTextSecondary)
+            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!block.completed) {
-                    TextButton(onClick = onComplete, colors = ButtonDefaults.textButtonColors(contentColor = JarvisGreen)) {
-                        Text("DONE", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = onIncomplete, colors = ButtonDefaults.textButtonColors(contentColor = JarvisRed)) {
-                        Text("MISSED", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                    }
-                } else {
-                    Text(
-                        text = "✅ COMPLETED",
-                        fontSize = 12.sp,
-                        color = JarvisGreen,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
+            Spacer(Modifier.height(8.dp))
+            Text("Scheduled ${formatTime(block.scheduledAt)}", style = timeStyle, color = JarvisTextSecondary)
+            block.completedAt?.takeIf { block.completed }?.let {
+                Text("Completed ${formatTime(it)}", style = timeStyle, color = JarvisGreen)
+            }
+            block.missedAt?.let {
+                Text("Missed ${formatTime(it)}", style = timeStyle, color = JarvisRed)
+            }
+
+            if (!block.completed) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ActionButton("DONE", JarvisGreen, onComplete)
+                    Spacer(Modifier.width(8.dp))
+                    ActionButton("MISSED", JarvisRed, onIncomplete)
                 }
             }
         }
     }
 }
 
-private fun formatTime(timestampMs: Long): String {
-    val formatter = SimpleDateFormat("h:mm a", Locale.getDefault())
-    return formatter.format(Date(timestampMs))
+@Composable
+private fun ActionButton(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pressScale(source),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+    ) {
+        Text(label, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
 }
+
+private fun formatTime(timestampMs: Long): String =
+    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestampMs))
 
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/checklist/JarvisChecklistScreen.kt =====
@@ -12003,44 +12096,39 @@ private fun getCurrentDayOfWeek(): String {
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/components/GridBackground.kt =====
 package com.jarvismini.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.jarvismini.ui.theme.JarvisCyan
 
+/**
+ * Decorative HUD grid. The line path is built once per size (drawWithCache) and drawn in a
+ * single call instead of rebuilding ~60 drawLine calls every frame. Hidden from TalkBack.
+ */
 @Composable
 fun GridBackground() {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val spacing = 30.dp.toPx()
-        val gridColor = Color(0xFF00E0FF).copy(alpha = 0.05f)
-
-        // Vertical lines
-        var x = 0f
-        while (x < size.width) {
-            drawLine(
-                color = gridColor,
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = 1f
-            )
-            x += spacing
-        }
-
-        // Horizontal lines
-        var y = 0f
-        while (y < size.height) {
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1f
-            )
-            y += spacing
-        }
-    }
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val spacing = 30.dp.toPx()
+                val path = Path().apply {
+                    var x = 0f
+                    while (x < size.width) { moveTo(x, 0f); lineTo(x, size.height); x += spacing }
+                    var y = 0f
+                    while (y < size.height) { moveTo(0f, y); lineTo(size.width, y); y += spacing }
+                }
+                val color = JarvisCyan.copy(alpha = 0.05f)
+                val stroke = Stroke(width = 1f)
+                onDrawBehind { drawPath(path, color, style = stroke) }
+            }
+    )
 }
 
 
@@ -12056,22 +12144,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
 
 @Composable
 fun HologramCanvas() {
-    val infiniteTransition = rememberInfiniteTransition(label = "hologram")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
+    // Static hexagon when reduced motion / power saver is on.
+    val rotation = if (rememberMotionEnabled()) {
+        val infiniteTransition = rememberInfiniteTransition(label = "hologram")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(10000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rotation"
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -12110,6 +12204,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlin.random.Random
 
 data class Particle(
@@ -12134,16 +12229,21 @@ fun ParticleField() {
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "particles")
-    val time by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(100000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "time"
-    )
+    // Static field when reduced motion / power saver is on.
+    val time = if (rememberMotionEnabled()) {
+        val infiniteTransition = rememberInfiniteTransition(label = "particles")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1000f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(100000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "time"
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         particles.forEach { particle ->
@@ -12170,6 +12270,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -12197,6 +12298,7 @@ private val COS_TILT = cos(TILT)
 private val SIN_TILT = sin(TILT)
 private const val TWO_PI = 6.2831855f
 private const val CLOCK_WRAP = 600f // divisible by every period used below (1.25 / 1.6 / 2.5 s)
+private const val IDLE_FRAME_S = 1f / 30f
 
 private class SphereMesh(
     val x: FloatArray,
@@ -12331,15 +12433,22 @@ fun PlexusSphere(
     var yaw by remember { mutableFloatStateOf(28f) }
     var clock by remember { mutableFloatStateOf(0f) }
 
+    val listeningNow by rememberUpdatedState(listening)
+
     LaunchedEffect(motionEnabled) {
         if (!motionEnabled) return@LaunchedEffect
         var last = 0L
+        var pending = 0f
         while (true) {
             withFrameNanos { now ->
                 if (last != 0L) {
-                    val dt = min((now - last) / 1_000_000_000f, 0.05f)
-                    yaw = (yaw + spin * dt) % 360f
-                    clock = (clock + dt) % CLOCK_WRAP
+                    pending += min((now - last) / 1_000_000_000f, 0.05f)
+                    // ~1000 draw ops per frame: idle orb redraws at ~30fps, full rate while listening.
+                    if (listeningNow || pending >= IDLE_FRAME_S) {
+                        yaw = (yaw + spin * pending) % 360f
+                        clock = (clock + pending) % CLOCK_WRAP
+                        pending = 0f
+                    }
                 }
                 last = now
             }
@@ -12462,9 +12571,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.jarvismini.ui.theme.rememberMotionEnabled
 
 @Composable
 fun ScanLine() {
+    // Reduced motion / power saver: no sweeping line at all (it is purely decorative).
+    if (!rememberMotionEnabled()) return
+
     val infiniteTransition = rememberInfiniteTransition(label = "scanline")
     val yPosition by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -13017,6 +13130,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -13029,6 +13143,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.jarvismini.convo.ConvoNotifier
 import com.jarvismini.ui.components.*
 import com.jarvismini.ui.theme.JarvisBackground
@@ -13069,8 +13185,18 @@ fun EnhancedHomeScreen(
     var showMore      by remember { mutableStateOf(false) }
 
     // ── Real status (checked, not hardcoded) ─────────────────────────────────
-    val a11yOn      = remember { isJarvisAccessibilityOn(context) }
-    val convoAlerts = remember { ConvoNotifier.isEnabled(context) }
+    // Re-read on every resume: the user can change these in system Settings and come back.
+    var resumeCount by remember { mutableStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeCount++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val a11yOn      = remember(resumeCount) { isJarvisAccessibilityOn(context) }
+    val convoAlerts = remember(resumeCount) { ConvoNotifier.isEnabled(context) }
     val chips = listOf(
         StatusChipData("Voice",         if (isListening) "Listening" else "Ready", if (isListening) true else null),
         StatusChipData("Accessibility", if (a11yOn) "On" else "Off",               a11yOn),
@@ -13330,8 +13456,10 @@ private fun MoreRow(
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/home/JarvisDock.kt =====
 package com.jarvismini.ui.home
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13348,6 +13476,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13413,12 +13542,17 @@ private fun RowScope.DockButton(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // indication = null removes the default focus highlight, so draw a visible ring for
+    // keyboard / switch-access focus (WCAG 2.4.7).
+    val focused by interaction.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(JarvisRadius.Card)
     Column(
         modifier = Modifier
             .weight(1f)
             .defaultMinSize(minHeight = 56.dp)
             .pressScale(interaction)
-            .clip(RoundedCornerShape(JarvisRadius.Card))
+            .clip(shape)
+            .then(if (focused) Modifier.border(2.dp, JarvisCyan, shape) else Modifier)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -16500,14 +16634,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
@@ -16517,6 +16655,12 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.jarvismini.core.routine.TaskTimerManager
+import com.jarvismini.ui.theme.JarvisBlack
+import com.jarvismini.ui.theme.JarvisCyan
+import com.jarvismini.ui.theme.JarvisOffline
+import com.jarvismini.ui.theme.JarvisOnline
+import com.jarvismini.ui.theme.JarvisTextSecondary
+import com.jarvismini.ui.theme.rememberMotionEnabled
 
 /**
  * FloatingTimerService
@@ -16692,11 +16836,6 @@ class FloatingTimerService : Service(),
 
 // ── Thin bar Composable ──────────────────────────────────────────────────────
 
-private val JBlue  = Color(0xFF00E0FF)
-private val JGreen = Color(0xFF00FF00)
-private val JRed   = Color(0xFFFF4444)
-private val JBg    = Color(0xF0000D14)   // near-opaque dark teal-black
-
 @Composable
 private fun FloatingTimerBar(
     taskId: String,
@@ -16706,27 +16845,18 @@ private fun FloatingTimerBar(
 ) {
     val activeTimers by TaskTimerManager.activeTimers.collectAsState()
     val remaining    = activeTimers[taskId]?.remainingSeconds ?: totalSeconds
-    val progress     = 1f - (remaining.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+    val progress     = 1f - (remaining.toFloat() / totalSeconds.coerceAtLeast(1L)).coerceIn(0f, 1f)
     val isLowTime    = remaining < 120
 
-    // Pulse border color when low
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue  = 0.4f,
-        targetValue   = 1f,
-        animationSpec = infiniteRepeatable(
-            animation  = tween(700, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
+    // Pulse only while time is low and motion is allowed, so the overlay is otherwise idle.
+    val pulseAlpha = if (isLowTime && rememberMotionEnabled()) lowTimePulseAlpha() else 1f
 
-    val accentColor = if (isLowTime) JRed.copy(alpha = pulseAlpha) else JGreen
+    val accentColor = if (isLowTime) JarvisOffline.copy(alpha = pulseAlpha) else JarvisOnline
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(JBg)
+            .background(JarvisBlack.copy(alpha = 0.94f))
     ) {
         // ── Top row: icon / task name / time remaining / close ───────────
         Row(
@@ -16737,7 +16867,11 @@ private fun FloatingTimerBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             // Left: icon + task name
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // weight(1f): a long task name ellipsizes instead of pushing time/close off screen
+            Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
                     text       = "⏱",
                     fontSize   = 12.sp,
@@ -16746,10 +16880,11 @@ private fun FloatingTimerBar(
                 Text(
                     text       = taskName.uppercase(),
                     fontSize   = 11.sp,
-                    color      = JBlue,
+                    color      = JarvisCyan,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
-                    maxLines   = 1
+                    maxLines   = 1,
+                    overflow   = TextOverflow.Ellipsis
                 )
             }
 
@@ -16764,23 +16899,31 @@ private fun FloatingTimerBar(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text       = "remaining",
-                    fontSize   = 9.sp,
-                    color      = JBlue.copy(alpha = 0.6f),
+                    // the word changes too, so low time is not signalled by colour alone
+                    text       = if (isLowTime) "LOW TIME" else "remaining",
+                    fontSize   = 11.sp,
+                    color      = if (isLowTime) JarvisOffline else JarvisTextSecondary,
                     fontFamily = FontFamily.Monospace
                 )
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text      = "✕",
-                    fontSize  = 13.sp,
-                    color     = JRed.copy(alpha = 0.85f),
-                    fontFamily = FontFamily.Monospace,
-                    modifier  = Modifier.clickable(
-                        indication        = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        onClick           = onClose
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clickable(
+                            role    = Role.Button,
+                            onClickLabel = "Close timer",
+                            onClick = onClose
+                        )
+                ) {
+                    Text(
+                        text      = "✕",
+                        fontSize  = 13.sp,
+                        color     = JarvisOffline,
+                        fontFamily = FontFamily.Monospace,
+                        modifier  = Modifier.semantics { contentDescription = "Close timer" }
                     )
-                )
+                }
             }
         }
 
@@ -16792,9 +16935,24 @@ private fun FloatingTimerBar(
                 .height(3.dp)
                 .clip(RoundedCornerShape(0.dp)),
             color      = accentColor,
-            trackColor = JBlue.copy(alpha = 0.12f)
+            trackColor = JarvisCyan.copy(alpha = 0.12f)
         )
     }
+}
+
+@Composable
+private fun lowTimePulseAlpha(): Float {
+    val transition = rememberInfiniteTransition(label = "lowTime")
+    val alpha by transition.animateFloat(
+        initialValue  = 0.85f,   // floor keeps the red time text at or above 4.5:1
+        targetValue   = 1f,
+        animationSpec = infiniteRepeatable(
+            animation  = tween(700, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "lowTimeAlpha"
+    )
+    return alpha
 }
 
 /** Format seconds as "MM:SS" or "H:MM:SS" */
@@ -17161,17 +17319,8 @@ fun TaskTimerDisplay(
     val isLowTime = remaining < LOW_TIME_SECONDS
 
     val motionEnabled = rememberMotionEnabled()
-    val infiniteTransition = rememberInfiniteTransition(label = "lowTimePulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(JarvisMotion.Duration.Slow * 2, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseAlpha"
-    )
-    val borderAlpha = if (isLowTime && motionEnabled) pulse else 0.7f
+    // The transition only exists while it is visible, so a normal timer draws no frames.
+    val borderAlpha = if (isLowTime && motionEnabled) lowTimeBorderAlpha() else 0.7f
 
     val accent = if (isLowTime) JarvisOffline else JarvisOnline
     val shape = RoundedCornerShape(JarvisRadius.Card)
@@ -17230,6 +17379,21 @@ fun TaskTimerDisplay(
             trackColor = JarvisBlue.copy(alpha = 0.18f),
         )
     }
+}
+
+@Composable
+private fun lowTimeBorderAlpha(): Float {
+    val transition = rememberInfiniteTransition(label = "lowTimePulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(JarvisMotion.Duration.Slow * 2, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    return alpha
 }
 
 private fun spokenDuration(seconds: Long): String {
@@ -18777,6 +18941,8 @@ class A11yBridge(private val svc: AccessibilityService) {
     }
 
     private var server: ServerSocket? = null
+    private var tailServer: ServerSocket? = null   // second listener, Tailscale address only
+    @Volatile private var gen = 0                  // bumped on every start/stop so old watcher threads exit
     private val pool = Executors.newCachedThreadPool()
     private val shotExec = Executors.newSingleThreadExecutor()
     private val actLock = Any()
@@ -18794,6 +18960,8 @@ class A11yBridge(private val svc: AccessibilityService) {
             server = ss
             Thread({ serveLoop(ss) }, "a11y-bridge").apply { isDaemon = true }.start()
             Log.i(TAG, "listening on 127.0.0.1:$PORT")
+            val myGen = gen
+            Thread({ tailnetWatch(myGen) }, "a11y-tailnet").apply { isDaemon = true }.start()
         } catch (e: Exception) {
             Log.e(TAG, "could not start: ${e.javaClass.simpleName}: ${e.message}")
         }
@@ -18801,8 +18969,57 @@ class A11yBridge(private val svc: AccessibilityService) {
 
     @Synchronized
     fun stop() {
+        gen++
         try { server?.close() } catch (_: Exception) {}
         server = null
+        try { tailServer?.close() } catch (_: Exception) {}
+        tailServer = null
+    }
+
+    /** The phone's own Tailscale address (100.64.0.0/10), or null while Tailscale is down. */
+    private fun tailnetIp(): String? = try {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            // VPN tunnels only: mobile carriers also hand out 100.64/10 (CGNAT) addresses.
+            .filter { it.isUp && it.name.startsWith("tun") }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull { a ->
+                a is java.net.Inet4Address && a.address[0].toInt() == 100 &&
+                    (a.address[1].toInt() and 0xC0) == 0x40
+            }?.hostAddress
+    } catch (_: Exception) { null }
+
+    /**
+     * Keeps a listener bound to the Tailscale address so the bridge is reachable from the tailnet
+     * (WireGuard-encrypted, token still required). Loopback stays bound as before; nothing listens
+     * on wifi/mobile addresses. Rebinds when Tailscale reconnects or its address changes.
+     */
+    private fun tailnetWatch(myGen: Int) {
+        var boundIp: String? = null
+        while (gen == myGen) {
+            val ip = tailnetIp()
+            if (ip != boundIp) {
+                synchronized(this) {
+                    if (gen != myGen) return
+                    try { tailServer?.close() } catch (_: Exception) {}
+                    tailServer = null
+                    boundIp = null
+                    if (ip != null) {
+                        try {
+                            val ss = ServerSocket()
+                            ss.reuseAddress = true
+                            ss.bind(InetSocketAddress(InetAddress.getByName(ip), PORT), 8)
+                            tailServer = ss
+                            boundIp = ip
+                            Thread({ serveLoop(ss) }, "a11y-bridge-ts").apply { isDaemon = true }.start()
+                            Log.i(TAG, "listening on $ip:$PORT (tailnet)")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "tailnet bind failed: ${e.javaClass.simpleName}: ${e.message}")
+                        }
+                    }
+                }
+            }
+            try { Thread.sleep(15000) } catch (_: InterruptedException) { return }
+        }
     }
 
     private fun loadToken(): String {

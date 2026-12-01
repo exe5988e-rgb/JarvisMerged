@@ -1600,17 +1600,17 @@ private val White40 = Color(0x99FFFFFF)
 
 // ... FILE TRUNCATED ...
 
-        paused  -> "Agent paused"
-        running -> "Agent running"
-        else    -> "Agent server online"
-    }
-    Box(
-        Modifier
-            .size(10.dp)
-            .semantics { contentDescription = description }
-            .clip(CircleShape)
-            .background(color)
+private fun agentDotPulseAlpha(): Float {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.4f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation  = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "dotAlpha"
     )
+    return alpha
 }
 
 @Composable
@@ -1828,17 +1828,6 @@ fun HealDashboardScreen(
 
 // ... FILE TRUNCATED ...
 
-    // decorative pulse is dropped under reduced motion / battery saver
-    val alpha = if (rememberMotionEnabled()) pulsed else 1f
-    val color = when {
-        !online -> Red
-        healing -> Magenta.copy(alpha = alpha)
-        else    -> Green
-    }
-    val description = when {
-        !online -> "Agent server offline"
-        healing -> "Healing in progress"
-        else    -> "Agent server online"
     }
     Box(
         Modifier
@@ -1847,6 +1836,17 @@ fun HealDashboardScreen(
             .clip(CircleShape)
             .background(color)
     )
+}
+
+@Composable
+private fun healDotPulseAlpha(): Float {
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val alpha by pulse.animateFloat(
+        initialValue  = 0.4f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "dotAlpha"
+    )
+    return alpha
 }
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/agent/HealDashboardViewModel.kt =====
@@ -2772,6 +2772,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -2811,17 +2813,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 
 // ... FILE TRUNCATED ...
 
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = notify, role = Role.Switch, onValueChange = { notify = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("Message notifications", modifier = Modifier.weight(1f))
-                    Switch(checked = notify, onCheckedChange = { notify = it })
+                    Switch(checked = notify, onCheckedChange = null)
                 }
                 if (notify && !systemAllows) {
                     Text(
@@ -3272,16 +3272,16 @@ object AccessibilityRepair {
 
 // ... FILE TRUNCATED ...
 
-                OURS.map { ComponentName(app.packageName, it).flattenToString() })
-                .distinct()
-                .joinToString(":")
+            val current = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+            val merged = (current.split(':').map { it.trim() }.filter { it.isNotEmpty() } + guardedComponent())
+                .distinct().joinToString(":")
             Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, merged)
             Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            val ok = allEnabled(app)
-            Log.i(TAG, "repair done ok=$ok")
+            val ok = guardedComponent() in enabledSet(app)
+            Log.i(TAG, "guarded repair ok=$ok")
             return ok
         } catch (e: Exception) {
-            Log.w(TAG, "repair failed: ${e.javaClass.simpleName}")
+            Log.w(TAG, "guarded repair failed: ${e.javaClass.simpleName}")
             return false
         }
     }
@@ -3339,12 +3339,12 @@ object SelfHealWatchdog {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        installGuardCheck(app)
         scope.launch {
             while (true) {
                 delay(CHECK_MS)
                 try { check(app) } catch (_: Exception) {}
             }
-        }
 
 // ... FILE TRUNCATED ...
 
@@ -4397,25 +4397,25 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 
 // ... FILE TRUNCATED ...
 
-            .semantics {
-                contentDescription = "Boot progress"
-                progressBarRangeInfo = ProgressBarRangeInfo(safeProgress, 0f..1f)
-            }
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(1.dp)
-                .fillMaxHeight()
-                .fillMaxWidth(safeProgress)
-                .clip(inner)
-                .background(
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(JarvisBlue, JarvisTextSecondary, JarvisBlue)
-                    ),
                     shape = inner
                 )
         )
     }
+}
+
+@Composable
+private fun bootSpin(): Float {
+    val transition = rememberInfiniteTransition(label = "rotation")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "rotation"
+    )
+    return angle
 }
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/calendar/CalendarEventCard.kt =====
@@ -4532,7 +4532,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -4541,6 +4541,8 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import com.jarvismini.ui.theme.GlassSurface
+import com.jarvismini.ui.theme.JarvisBackground
+import com.jarvismini.ui.theme.JarvisBlack
 import com.jarvismini.ui.theme.JarvisBlue
 import com.jarvismini.ui.theme.JarvisRadius
 import com.jarvismini.ui.theme.JarvisTextPrimary
@@ -4565,8 +4567,6 @@ fun DayCalendarScreen(viewModel: CalendarViewModel, onBack: () -> Unit) {
     val dayStart = now - (now % (24 * 60 * 60 * 1000))
     val dayEnd = dayStart + (24 * 60 * 60 * 1000)
 
-    // Get today's routines and convert to calendar events
-    val events = remember(dayStart) {
 
 // ... FILE TRUNCATED ...
 
@@ -4714,77 +4714,77 @@ import com.jarvismini.core.JarvisState
 // TYPE: SNAPSHOT (LARGE FILE)
 package com.jarvismini.ui.checklist
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvismini.core.progress.ProgressBlock
 import com.jarvismini.core.routine.model.Routine
-import com.jarvismini.ui.theme.JarvisBlue
-import com.jarvismini.ui.theme.JarvisGreen
-import com.jarvismini.ui.theme.JarvisRed
+import com.jarvismini.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
+
+private enum class ItemState(val label: String, val icon: ImageVector) {
+    Pending("PENDING", Icons.Filled.Schedule),
+    Done("COMPLETED", Icons.Filled.Check),
+    Missed("MISSED", Icons.Filled.Close),
+}
 
 @Composable
 fun ChecklistItem(
     block: ProgressBlock,
     routine: Routine,
     onComplete: () -> Unit,
-    onIncomplete: () -> Unit
+    onIncomplete: () -> Unit,
+    index: Int = 0,
 ) {
-    val displayName = routine.name
-        .replace("_", " ")
-        .replaceFirstChar { it.uppercaseChar() }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .background(
-                color = when {
-                    block.completed -> JarvisBlue.copy(alpha = 0.1f)
-                    block.missedAt != null -> JarvisRed.copy(alpha = 0.1f)
-                    else -> Color.Black.copy(alpha = 0.5f)
-                },
-                shape = RoundedCornerShape(8.dp)
-            )
-            .border(
-                width = 1.dp,
-                color = when {
-                    block.completed -> JarvisBlue.copy(alpha = 0.6f)
+    val displayName = routine.name.replace("_", " ").replaceFirstChar { it.uppercaseChar() }
+    val state = when {
+        block.completed -> ItemState.Done
+        block.missedAt != null -> ItemState.Missed
+        else -> ItemState.Pending
+    }
+    val accent = when (state) {
+        ItemState.Done -> JarvisGreen
 
 // ... FILE TRUNCATED ...
 
-                        Text("MISSED", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-                    }
-                } else {
-                    Text(
-                        text = "✅ COMPLETED",
-                        fontSize = 12.sp,
-                        color = JarvisGreen,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
-                }
             }
         }
     }
 }
 
-private fun formatTime(timestampMs: Long): String {
-    val formatter = SimpleDateFormat("h:mm a", Locale.getDefault())
-    return formatter.format(Date(timestampMs))
+@Composable
+private fun ActionButton(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    TextButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pressScale(source),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+    ) {
+        Text(label, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
 }
+
+private fun formatTime(timestampMs: Long): String =
+    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestampMs))
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/checklist/JarvisChecklistScreen.kt =====
 // TYPE: SNAPSHOT (LARGE FILE)
@@ -4866,67 +4866,62 @@ private fun getCurrentDayOfWeek(): String {
 // TYPE: SNAPSHOT (LARGE FILE)
 package com.jarvismini.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.jarvismini.ui.theme.JarvisCyan
 
+/**
+ * Decorative HUD grid. The line path is built once per size (drawWithCache) and drawn in a
+ * single call instead of rebuilding ~60 drawLine calls every frame. Hidden from TalkBack.
+ */
 @Composable
 fun GridBackground() {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val spacing = 30.dp.toPx()
-        val gridColor = Color(0xFF00E0FF).copy(alpha = 0.05f)
-
-        // Vertical lines
-        var x = 0f
-        while (x < size.width) {
-            drawLine(
-                color = gridColor,
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = 1f
-            )
-            x += spacing
-        }
-
-        // Horizontal lines
-        var y = 0f
-        while (y < size.height) {
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1f
-            )
-            y += spacing
-        }
-    }
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val spacing = 30.dp.toPx()
+                val path = Path().apply {
+                    var x = 0f
+                    while (x < size.width) { moveTo(x, 0f); lineTo(x, size.height); x += spacing }
+                    var y = 0f
+                    while (y < size.height) { moveTo(0f, y); lineTo(size.width, y); y += spacing }
+                }
+                val color = JarvisCyan.copy(alpha = 0.05f)
+                val stroke = Stroke(width = 1f)
+                onDrawBehind { drawPath(path, color, style = stroke) }
+            }
+    )
 }
 
 // ... FILE TRUNCATED ...
 
-                start = Offset(x, 0f),
-                end = Offset(x, size.height),
-                strokeWidth = 1f
-            )
-            x += spacing
-        }
-
-        // Horizontal lines
-        var y = 0f
-        while (y < size.height) {
-            drawLine(
-                color = gridColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1f
-            )
-            y += spacing
-        }
-    }
+@Composable
+fun GridBackground() {
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics { }
+            .drawWithCache {
+                val spacing = 30.dp.toPx()
+                val path = Path().apply {
+                    var x = 0f
+                    while (x < size.width) { moveTo(x, 0f); lineTo(x, size.height); x += spacing }
+                    var y = 0f
+                    while (y < size.height) { moveTo(0f, y); lineTo(size.width, y); y += spacing }
+                }
+                val color = JarvisCyan.copy(alpha = 0.05f)
+                val stroke = Stroke(width = 1f)
+                onDrawBehind { drawPath(path, color, style = stroke) }
+            }
+    )
 }
 
 //===== FILE: app/src/main/kotlin/com/jarvismini/ui/components/HologramCanvas.kt =====
@@ -4942,22 +4937,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.PI
 
 @Composable
 fun HologramCanvas() {
-    val infiniteTransition = rememberInfiniteTransition(label = "hologram")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
+    // Static hexagon when reduced motion / power saver is on.
+    val rotation = if (rememberMotionEnabled()) {
+        val infiniteTransition = rememberInfiniteTransition(label = "hologram")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(10000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "rotation"
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         val center = Offset(size.width / 2f, size.height / 2f)
@@ -4975,12 +4976,6 @@ fun HologramCanvas() {
             } else {
                 path.lineTo(x, y)
             }
-        }
-
-        drawPath(
-            path = path,
-            color = Color(0xFF00E0FF).copy(alpha = 0.6f),
-            style = Stroke(width = 2f)
 
 // ... FILE TRUNCATED ...
 
@@ -5016,6 +5011,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlin.random.Random
 
 data class Particle(
@@ -5040,32 +5036,31 @@ fun ParticleField() {
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "particles")
-    val time by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1000f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(100000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "time"
-    )
+    // Static field when reduced motion / power saver is on.
+    val time = if (rememberMotionEnabled()) {
+        val infiniteTransition = rememberInfiniteTransition(label = "particles")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1000f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(100000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "time"
+        ).value
+    } else {
+        0f
+    }
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        particles.forEach { particle ->
-            val px = ((particle.x + particle.vx * time) % 1f) * size.width
-            val py = ((particle.y + particle.vy * time) % 1f) * size.height
-
-            drawCircle(
 
 // ... FILE TRUNCATED ...
 
-        animationSpec = infiniteRepeatable(
-            animation = tween(100000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "time"
-    )
+            ),
+            label = "time"
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(modifier = Modifier.fillMaxSize()) {
         particles.forEach { particle ->
@@ -5092,6 +5087,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -5119,6 +5115,7 @@ private val COS_TILT = cos(TILT)
 private val SIN_TILT = sin(TILT)
 private const val TWO_PI = 6.2831855f
 private const val CLOCK_WRAP = 600f // divisible by every period used below (1.25 / 1.6 / 2.5 s)
+private const val IDLE_FRAME_S = 1f / 30f
 
 private class SphereMesh(
     val x: FloatArray,
@@ -5131,8 +5128,6 @@ private class SphereMesh(
 
 /** Fibonacci shell + a few inner nodes, joined to their nearest neighbours plus faint long chords. */
 private fun buildMesh(shellPoints: Int = 210, corePoints: Int = 44): SphereMesh {
-    val rnd = Random(7)
-    val n = shellPoints + corePoints
 
 // ... FILE TRUNCATED ...
 
@@ -5169,9 +5164,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.jarvismini.ui.theme.rememberMotionEnabled
 
 @Composable
 fun ScanLine() {
+    // Reduced motion / power saver: no sweeping line at all (it is purely decorative).
+    if (!rememberMotionEnabled()) return
+
     val infiniteTransition = rememberInfiniteTransition(label = "scanline")
     val yPosition by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -5486,6 +5485,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -5498,13 +5498,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.jarvismini.convo.ConvoNotifier
 import com.jarvismini.ui.components.*
 import com.jarvismini.ui.theme.JarvisBackground
 import com.jarvismini.ui.theme.JarvisCyan
-import com.jarvismini.ui.theme.JarvisMotion
-import com.jarvismini.ui.theme.JarvisTextPrimary
-import com.jarvismini.ui.theme.rememberMotionEnabled
 
 // ... FILE TRUNCATED ...
 
@@ -5533,8 +5532,10 @@ import com.jarvismini.ui.theme.rememberMotionEnabled
 // TYPE: SNAPSHOT (LARGE FILE)
 package com.jarvismini.ui.home
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -5551,6 +5552,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -5578,9 +5580,6 @@ data class DockItem(
  * Bottom glass dock: the few actions people use most, plus a trailing "More" button
  * that the caller wires to a bottom sheet for everything else.
  *
- * Built on GlassSurface (glass-compose) with the outer radius (Large, 20dp) larger than
- * the inner button radius (Card, 12dp) so the corners stay concentric
- * (make-interfaces-feel-better). Each button is a 56dp-high target (>= 48dp, WCAG 2.2),
 
 // ... FILE TRUNCATED ...
 
@@ -6325,14 +6324,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
@@ -6342,32 +6345,28 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.jarvismini.core.routine.TaskTimerManager
+import com.jarvismini.ui.theme.JarvisBlack
+import com.jarvismini.ui.theme.JarvisCyan
+import com.jarvismini.ui.theme.JarvisOffline
+import com.jarvismini.ui.theme.JarvisOnline
+import com.jarvismini.ui.theme.JarvisTextSecondary
+import com.jarvismini.ui.theme.rememberMotionEnabled
 
 /**
  * FloatingTimerService
- *
- * Thin horizontal bar overlay — dynamic, driven by TaskTimerManager.activeTimers StateFlow
- * which is now updated every second by TaskTimerService.
- *
- * Layout:  [ ⏱ TASK NAME    MM:SS remaining  ✕ ]
- *          [████████████░░░░░░░░░░░░░░░░░░░░░░░]  ← JARVIS cyan/green progress bar
- */
-class FloatingTimerService : Service(),
-    LifecycleOwner,
-    ViewModelStoreOwner,
 
 // ... FILE TRUNCATED ...
 
-        LinearProgressIndicator(
-            progress   = { progress },
-            modifier   = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(0.dp)),
-            color      = accentColor,
-            trackColor = JBlue.copy(alpha = 0.12f)
-        )
-    }
+    val alpha by transition.animateFloat(
+        initialValue  = 0.85f,   // floor keeps the red time text at or above 4.5:1
+        targetValue   = 1f,
+        animationSpec = infiniteRepeatable(
+            animation  = tween(700, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "lowTimeAlpha"
+    )
+    return alpha
 }
 
 /** Format seconds as "MM:SS" or "H:MM:SS" */
