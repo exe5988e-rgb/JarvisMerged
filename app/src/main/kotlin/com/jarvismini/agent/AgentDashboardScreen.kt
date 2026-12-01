@@ -175,7 +175,7 @@ fun AgentDashboardScreen(
                     TextButton(
                         onClick        = vm::clearLogs,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
                         Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }
@@ -183,7 +183,7 @@ fun AgentDashboardScreen(
                     TextButton(
                         onClick        = { vm.speakResult(context) },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
                         Icon(Icons.Default.VolumeUp, null, tint = Cyan, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))

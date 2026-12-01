@@ -158,7 +158,7 @@ fun HealDashboardScreen(
                     TextButton(
                         onClick        = vm::clearLogs,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                        modifier       = Modifier.defaultMinSize(minHeight = JarvisType.MinTouchTarget)
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
                         Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }

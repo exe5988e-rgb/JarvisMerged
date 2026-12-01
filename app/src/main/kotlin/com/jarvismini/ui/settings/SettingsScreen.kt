@@ -362,7 +362,7 @@ private fun ConfigSummary(
             Spacer(Modifier.height(10.dp))
             Text(
                 "LAN $ip  ·  PAIRING ${if (pairing) "ON" else "OFF"}  ·  VOICE ${if (voiceOut) "ON" else "OFF"}",
-                fontSize = JarvisType.Meta, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
+                fontSize = JarvisType.Label, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
             )
         }
     }
@@ -586,7 +586,7 @@ private fun RadioOption(selected: Boolean, title: String, detail: String, onSele
         Column {
             Text(title, fontSize = 14.sp, color = JarvisTextPrimary)
             if (detail.isNotEmpty()) {
-                Text(detail, fontSize = JarvisType.Meta, color = JarvisTextSecondary,
+                Text(detail, fontSize = JarvisType.Label, color = JarvisTextSecondary,
                     fontFamily = FontFamily.Monospace)
             }
         }
