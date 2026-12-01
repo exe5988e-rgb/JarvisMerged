@@ -84,6 +84,8 @@ class A11yBridge(private val svc: AccessibilityService) {
     }
 
     private var server: ServerSocket? = null
+    private var tailServer: ServerSocket? = null   // second listener, Tailscale address only
+    @Volatile private var gen = 0                  // bumped on every start/stop so old watcher threads exit
     private val pool = Executors.newCachedThreadPool()
     private val shotExec = Executors.newSingleThreadExecutor()
     private val actLock = Any()
@@ -101,6 +103,8 @@ class A11yBridge(private val svc: AccessibilityService) {
             server = ss
             Thread({ serveLoop(ss) }, "a11y-bridge").apply { isDaemon = true }.start()
             Log.i(TAG, "listening on 127.0.0.1:$PORT")
+            val myGen = gen
+            Thread({ tailnetWatch(myGen) }, "a11y-tailnet").apply { isDaemon = true }.start()
         } catch (e: Exception) {
             Log.e(TAG, "could not start: ${e.javaClass.simpleName}: ${e.message}")
         }
@@ -108,8 +112,57 @@ class A11yBridge(private val svc: AccessibilityService) {
 
     @Synchronized
     fun stop() {
+        gen++
         try { server?.close() } catch (_: Exception) {}
         server = null
+        try { tailServer?.close() } catch (_: Exception) {}
+        tailServer = null
+    }
+
+    /** The phone's own Tailscale address (100.64.0.0/10), or null while Tailscale is down. */
+    private fun tailnetIp(): String? = try {
+        java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            // VPN tunnels only: mobile carriers also hand out 100.64/10 (CGNAT) addresses.
+            .filter { it.isUp && it.name.startsWith("tun") }
+            .flatMap { it.inetAddresses.toList() }
+            .firstOrNull { a ->
+                a is java.net.Inet4Address && a.address[0].toInt() == 100 &&
+                    (a.address[1].toInt() and 0xC0) == 0x40
+            }?.hostAddress
+    } catch (_: Exception) { null }
+
+    /**
+     * Keeps a listener bound to the Tailscale address so the bridge is reachable from the tailnet
+     * (WireGuard-encrypted, token still required). Loopback stays bound as before; nothing listens
+     * on wifi/mobile addresses. Rebinds when Tailscale reconnects or its address changes.
+     */
+    private fun tailnetWatch(myGen: Int) {
+        var boundIp: String? = null
+        while (gen == myGen) {
+            val ip = tailnetIp()
+            if (ip != boundIp) {
+                synchronized(this) {
+                    if (gen != myGen) return
+                    try { tailServer?.close() } catch (_: Exception) {}
+                    tailServer = null
+                    boundIp = null
+                    if (ip != null) {
+                        try {
+                            val ss = ServerSocket()
+                            ss.reuseAddress = true
+                            ss.bind(InetSocketAddress(InetAddress.getByName(ip), PORT), 8)
+                            tailServer = ss
+                            boundIp = ip
+                            Thread({ serveLoop(ss) }, "a11y-bridge-ts").apply { isDaemon = true }.start()
+                            Log.i(TAG, "listening on $ip:$PORT (tailnet)")
+                        } catch (e: Exception) {
+                            Log.e(TAG, "tailnet bind failed: ${e.javaClass.simpleName}: ${e.message}")
+                        }
+                    }
+                }
+            }
+            try { Thread.sleep(15000) } catch (_: InterruptedException) { return }
+        }
     }
 
     private fun loadToken(): String {
