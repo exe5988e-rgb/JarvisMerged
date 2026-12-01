@@ -42,10 +42,32 @@ object SelfHealWatchdog {
         if (installed) return
         installed = true
         val app = context.applicationContext
+        installGuardCheck(app)
         scope.launch {
             while (true) {
                 delay(CHECK_MS)
                 try { check(app) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    // Guarded-app check: one cheap Settings read every 30 s; only writes when Checkmate's
+    // accessibility entry is actually missing and no guardian override is open.
+    private const val GUARD_CHECK_MS = 30_000L
+    private var guardInstalled = false
+
+    fun installGuardCheck(context: Context) {
+        if (guardInstalled) return
+        guardInstalled = true
+        val app = context.applicationContext
+        scope.launch {
+            while (true) {
+                try {
+                    if (AccessibilityRepair.ensureGuardedEnabled(app)) {
+                        EventLog.add(EventType.SERVICE, "Checkmate accessibility service restored")
+                    }
+                } catch (_: Exception) {}
+                delay(GUARD_CHECK_MS)
             }
         }
     }
