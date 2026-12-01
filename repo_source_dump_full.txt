@@ -146,6 +146,7 @@ FILE TREE (SELECTED FOLDERS)
 │   │   │   │   │   │   │   │   ├── JarvisColors.kt
 │   │   │   │   │   │   │   │   ├── JarvisGlass.kt
 │   │   │   │   │   │   │   │   ├── JarvisMotion.kt
+│   │   │   │   │   │   │   │   ├── JarvisType.kt
 │   │   │   │   │   │   │   ├── timer
 │   │   │   │   │   │   │   │   ├── FloatingTimerService.kt
 │   │   │   │   │   │   │   │   ├── TaskTimerDialog.kt
@@ -2779,6 +2780,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.rememberMotionEnabled
 import kotlinx.coroutines.launch
 
@@ -2918,18 +2920,20 @@ fun AgentDashboardScreen(
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick        = vm::clearLogs,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
-                        Text("Clear", fontSize = 11.sp, color = White40)
+                        Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }
                     Spacer(Modifier.width(4.dp))
                     TextButton(
                         onClick        = { vm.speakResult(context) },
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
                         Icon(Icons.Default.VolumeUp, null, tint = Cyan, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Speak", fontSize = 11.sp, color = Cyan)
+                        Text("Speak", fontSize = JarvisType.Label, color = Cyan)
                     }
                 }
             }
@@ -3058,7 +3062,7 @@ private fun TaskInputSection(
         OutlinedTextField(
             value         = state.deviceInput,
             onValueChange = onDevice,
-            label         = { Text("Device", color = White40, fontSize = 11.sp) },
+            label         = { Text("Device", color = White40, fontSize = JarvisType.Label) },
             singleLine    = true,
             modifier      = Modifier.fillMaxWidth(),
             colors        = agentFieldColors(),
@@ -3725,6 +3729,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.rememberMotionEnabled
 
 private val Magenta    = Color(0xFFE040FB)
@@ -3845,13 +3850,14 @@ fun HealDashboardScreen(
                 }
                 if (state.logs.isNotEmpty()) {
                     Spacer(Modifier.width(8.dp))
-                    Text("${state.logs.size} lines", fontSize = 10.sp, color = White40, fontFamily = FontFamily.Monospace)
+                    Text("${state.logs.size} lines", fontSize = JarvisType.Meta, color = White40, fontFamily = FontFamily.Monospace)
                     Spacer(Modifier.width(8.dp))
                     TextButton(
                         onClick        = vm::clearLogs,
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        modifier       = Modifier.defaultMinSize(minWidth = JarvisType.MinTouchTarget, minHeight = JarvisType.MinTouchTarget)
                     ) {
-                        Text("Clear", fontSize = 11.sp, color = White40)
+                        Text("Clear", fontSize = JarvisType.Label, color = White40)
                     }
                 }
             }
@@ -5970,6 +5976,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.pressScale
 import com.jarvismini.ui.theme.rememberMotionEnabled
 import java.text.SimpleDateFormat
@@ -6178,7 +6185,7 @@ private fun ConvoRoster(state: ConvoUiState) {
                     Text(
                         if (agent.online) "online" else formatLastSeen(agent.lastSeen, state.now),
                         color = CvWhite40,
-                        fontSize = 11.sp,
+                        fontSize = JarvisType.Meta,
                     )
                 }
             }
@@ -6366,7 +6373,7 @@ private fun ConvoSearchPanel(
                             Text(
                                 hit.senderId + (if (hit.to.isEmpty()) "" else " -> " + (if (hit.to.size > 3) "${hit.to.size} agents" else hit.to.joinToString(", "))),
                                 color = CvMagenta,
-                                fontSize = 11.sp,
+                                fontSize = JarvisType.Meta,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
                             )
@@ -6377,7 +6384,7 @@ private fun ConvoSearchPanel(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "#${hit.id} · " + timeFormat.format(Date(hit.createdAt)),
-                                color = CvWhite40, fontSize = 11.sp,
+                                color = CvWhite40, fontSize = JarvisType.Meta,
                             )
                         }
                     }
@@ -6412,7 +6419,7 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 Text(
                     bubble.senderId,
                     color = CvMagenta,
-                    fontSize = 11.sp,
+                    fontSize = JarvisType.Meta,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -6424,7 +6431,7 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 Text(
                     (if (to.isEmpty()) "" else "to $to · ") + timeFormat.format(Date(bubble.createdAt)),
                     color = CvWhite40,
-                    fontSize = 11.sp,
+                    fontSize = JarvisType.Meta,
                 )
                 if (bubble.receipts.isNotEmpty()) {
                     Spacer(Modifier.width(4.dp))
@@ -10983,6 +10990,7 @@ import com.jarvismini.ui.theme.JarvisBlue
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisMotion
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.JarvisTextPrimary
 import com.jarvismini.ui.theme.JarvisTextSecondary
 import com.jarvismini.ui.theme.pressScale
@@ -11394,7 +11402,7 @@ private fun ChatBubble(msg: ChatMessage, thinking: Boolean, announce: Boolean) {
                 text = if (msg.isUser) "YOU" else "JARVIS",
                 color = JarvisTextSecondary,
                 fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontSize = JarvisType.Meta,
                 letterSpacing = 1.5.sp
             )
             Spacer(modifier = Modifier.height(2.dp))
@@ -15417,6 +15425,7 @@ import com.jarvismini.ui.theme.JarvisBlack
 import com.jarvismini.ui.theme.JarvisCyan
 import com.jarvismini.ui.theme.JarvisOnline
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.JarvisTextPrimary
 import com.jarvismini.ui.theme.JarvisTextSecondary
 import com.jarvismini.ui.theme.pressScale
@@ -15725,14 +15734,14 @@ private fun ConfigSummary(
         cornerTicks = true
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text("ACTIVE MODEL", fontSize = 11.sp, letterSpacing = 2.sp,
+            Text("ACTIVE MODEL", fontSize = JarvisType.Meta, letterSpacing = 2.sp,
                 color = JarvisTextSecondary, fontFamily = FontFamily.Monospace)
             Spacer(Modifier.height(4.dp))
             Text(model, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = JarvisTextPrimary)
             Spacer(Modifier.height(10.dp))
             Text(
                 "LAN $ip  ·  PAIRING ${if (pairing) "ON" else "OFF"}  ·  VOICE ${if (voiceOut) "ON" else "OFF"}",
-                fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
+                fontSize = JarvisType.Label, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
             )
         }
     }
@@ -15956,7 +15965,7 @@ private fun RadioOption(selected: Boolean, title: String, detail: String, onSele
         Column {
             Text(title, fontSize = 14.sp, color = JarvisTextPrimary)
             if (detail.isNotEmpty()) {
-                Text(detail, fontSize = 11.sp, color = JarvisTextSecondary,
+                Text(detail, fontSize = JarvisType.Label, color = JarvisTextSecondary,
                     fontFamily = FontFamily.Monospace)
             }
         }
@@ -16610,6 +16619,31 @@ fun Modifier.pressScale(interactionSource: MutableInteractionSource): Modifier {
         scaleX = s
         scaleY = s
     }
+}
+
+
+//===== FILE: app/src/main/kotlin/com/jarvismini/ui/theme/JarvisType.kt =====
+package com.jarvismini.ui.theme
+
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Type-size tokens. Use these instead of inline `.sp` values.
+ *
+ * Rules:
+ * - [Meta] (11sp) is only for monospaced or secondary HUD metadata such as
+ *   timestamps, counts, sender tags and status lines, drawn in a colour with
+ *   contrast >= 4.5:1 on JarvisBackground.
+ * - Anything the user taps or reads as a label is at least [Label] (12sp).
+ * - Tappable text sits inside a target of at least [MinTouchTarget].
+ */
+object JarvisType {
+    val Meta = 11.sp
+    val Label = 12.sp
+    val Body = 14.sp
+
+    val MinTouchTarget = 48.dp
 }
 
 
