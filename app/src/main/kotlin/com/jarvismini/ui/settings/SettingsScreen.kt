@@ -46,6 +46,7 @@ import com.jarvismini.ui.theme.JarvisBlack
 import com.jarvismini.ui.theme.JarvisCyan
 import com.jarvismini.ui.theme.JarvisOnline
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.JarvisTextPrimary
 import com.jarvismini.ui.theme.JarvisTextSecondary
 import com.jarvismini.ui.theme.pressScale
@@ -354,14 +355,14 @@ private fun ConfigSummary(
         cornerTicks = true
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            Text("ACTIVE MODEL", fontSize = 11.sp, letterSpacing = 2.sp,
+            Text("ACTIVE MODEL", fontSize = JarvisType.Meta, letterSpacing = 2.sp,
                 color = JarvisTextSecondary, fontFamily = FontFamily.Monospace)
             Spacer(Modifier.height(4.dp))
             Text(model, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = JarvisTextPrimary)
             Spacer(Modifier.height(10.dp))
             Text(
                 "LAN $ip  ·  PAIRING ${if (pairing) "ON" else "OFF"}  ·  VOICE ${if (voiceOut) "ON" else "OFF"}",
-                fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
+                fontSize = JarvisType.Label, fontFamily = FontFamily.Monospace, color = JarvisTextSecondary
             )
         }
     }
@@ -585,7 +586,7 @@ private fun RadioOption(selected: Boolean, title: String, detail: String, onSele
         Column {
             Text(title, fontSize = 14.sp, color = JarvisTextPrimary)
             if (detail.isNotEmpty()) {
-                Text(detail, fontSize = 11.sp, color = JarvisTextSecondary,
+                Text(detail, fontSize = JarvisType.Label, color = JarvisTextSecondary,
                     fontFamily = FontFamily.Monospace)
             }
         }

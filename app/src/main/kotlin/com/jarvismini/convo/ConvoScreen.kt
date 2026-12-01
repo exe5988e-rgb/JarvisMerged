@@ -83,6 +83,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jarvismini.ui.theme.GlassSurface
 import com.jarvismini.ui.theme.JarvisRadius
+import com.jarvismini.ui.theme.JarvisType
 import com.jarvismini.ui.theme.pressScale
 import com.jarvismini.ui.theme.rememberMotionEnabled
 import java.text.SimpleDateFormat
@@ -291,7 +292,7 @@ private fun ConvoRoster(state: ConvoUiState) {
                     Text(
                         if (agent.online) "online" else formatLastSeen(agent.lastSeen, state.now),
                         color = CvWhite40,
-                        fontSize = 11.sp,
+                        fontSize = JarvisType.Meta,
                     )
                 }
             }
@@ -479,7 +480,7 @@ private fun ConvoSearchPanel(
                             Text(
                                 hit.senderId + (if (hit.to.isEmpty()) "" else " -> " + (if (hit.to.size > 3) "${hit.to.size} agents" else hit.to.joinToString(", "))),
                                 color = CvMagenta,
-                                fontSize = 11.sp,
+                                fontSize = JarvisType.Meta,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace,
                             )
@@ -490,7 +491,7 @@ private fun ConvoSearchPanel(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "#${hit.id} · " + timeFormat.format(Date(hit.createdAt)),
-                                color = CvWhite40, fontSize = 11.sp,
+                                color = CvWhite40, fontSize = JarvisType.Meta,
                             )
                         }
                     }
@@ -525,7 +526,7 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 Text(
                     bubble.senderId,
                     color = CvMagenta,
-                    fontSize = 11.sp,
+                    fontSize = JarvisType.Meta,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -537,7 +538,7 @@ private fun ConvoBubbleRow(bubble: ConvoBubble, timeFormat: SimpleDateFormat, on
                 Text(
                     (if (to.isEmpty()) "" else "to $to · ") + timeFormat.format(Date(bubble.createdAt)),
                     color = CvWhite40,
-                    fontSize = 11.sp,
+                    fontSize = JarvisType.Meta,
                 )
                 if (bubble.receipts.isNotEmpty()) {
                     Spacer(Modifier.width(4.dp))
