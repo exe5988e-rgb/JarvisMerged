@@ -3273,18 +3273,18 @@ object AccessibilityRepair {
 
 // ... FILE TRUNCATED ...
 
-            val current = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-            val merged = (current.split(':').map { it.trim() }.filter { it.isNotEmpty() } + guardedComponent())
-                .distinct().joinToString(":")
-            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, merged)
-            Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            val ok = guardedComponent() in enabledSet(app)
-            Log.i(TAG, "guarded repair ok=$ok")
-            return ok
         } catch (e: Exception) {
-            Log.w(TAG, "guarded repair failed: ${e.javaClass.simpleName}")
+            Log.w(TAG, "guarded rebind failed: ${e.javaClass.simpleName}")
             return false
         }
+    }
+
+    private fun boundSet(app: Context): Set<String> {
+        val am = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        return am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .mapNotNull { it.resolveInfo?.serviceInfo }
+            .map { ComponentName(it.packageName, it.name).flattenToString() }
+            .toSet()
     }
 
     private fun enabledSet(app: Context): Set<String> {
