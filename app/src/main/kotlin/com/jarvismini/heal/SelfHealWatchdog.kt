@@ -66,6 +66,9 @@ object SelfHealWatchdog {
                     if (AccessibilityRepair.ensureGuardedEnabled(app)) {
                         EventLog.add(EventType.SERVICE, "Checkmate accessibility service restored")
                     }
+                    if (AccessibilityRepair.rebindGuardedIfDead(app)) {
+                        EventLog.add(EventType.SERVICE, "Checkmate accessibility service rebound after crash")
+                    }
                 } catch (_: Exception) {}
                 delay(GUARD_CHECK_MS)
             }

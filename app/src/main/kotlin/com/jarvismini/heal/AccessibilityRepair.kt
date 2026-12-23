@@ -117,6 +117,61 @@ object AccessibilityRepair {
         }
     }
 
+    // A crashed service (ANR, low RAM) stays listed as enabled but is no longer bound, and
+    // Android only rebinds it after the entry is removed and added again.
+    private const val REBIND_GAP_MS = 5 * 60_000L
+    private var unboundTicks = 0
+    private var lastRebindAt = 0L
+
+    /** Call once per guard tick. True only when a dead Checkmate service is bound again. */
+    suspend fun rebindGuardedIfDead(context: Context): Boolean {
+        val app = context.applicationContext
+        try {
+            if (!guardedInstalled(app) || guardianOverrideActive(app) || !canRepair(app) ||
+                guardedComponent() !in enabledSet(app)) {
+                unboundTicks = 0
+                return false
+            }
+            val bound = boundSet(app)
+            // An empty list means a11y is suppressed as a whole (e.g. UiAutomation), not one dead service.
+            if (bound.isEmpty() || guardedComponent() in bound) {
+                unboundTicks = 0
+                return false
+            }
+            // Two ticks in a row, so a service that is still binding is left alone.
+            if (++unboundTicks < 2) return false
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (lastRebindAt != 0L && now - lastRebindAt < REBIND_GAP_MS) return false
+            lastRebindAt = now
+            unboundTicks = 0
+            val cr = app.contentResolver
+            val others = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+                .split(':').map { it.trim() }.filter {
+                    it.isNotEmpty() && ComponentName.unflattenFromString(it)?.flattenToString() != guardedComponent()
+                }
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, others.joinToString(":"))
+            kotlinx.coroutines.delay(1_500L)
+            ensureGuardedEnabled(app)
+            kotlinx.coroutines.delay(5_000L)
+            val ok = guardedComponent() in boundSet(app)
+            Log.i(TAG, "guarded rebind ok=$ok")
+            return ok
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "guarded rebind failed: ${e.javaClass.simpleName}")
+            return false
+        }
+    }
+
+    private fun boundSet(app: Context): Set<String> {
+        val am = app.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        return am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .mapNotNull { it.resolveInfo?.serviceInfo }
+            .map { ComponentName(it.packageName, it.name).flattenToString() }
+            .toSet()
+    }
+
     private fun enabledSet(app: Context): Set<String> {
         val raw = Settings.Secure.getString(app.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         // Android may store either the short (pkg/.Cls) or flattened (pkg/pkg.Cls) form; normalise both.
