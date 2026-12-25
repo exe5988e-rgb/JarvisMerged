@@ -608,6 +608,8 @@ dependencies {
     <!-- Granted once via adb (pm grant com.jarvismini android.permission.WRITE_SECURE_SETTINGS) so
          AccessibilityRepair can re-enable Jarvis's accessibility services if Android drops them. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Allows SelfHealWatchdog to revive Termux and ~/termux-mcp/start.sh via RunCommandService. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -7643,6 +7645,9 @@ package com.jarvismini.heal
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Debug
 import android.os.Process
 import com.jarvismini.core.JarvisPrefs
@@ -7657,6 +7662,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
  * Spec section 8: Self-Healing System.
@@ -7674,9 +7681,17 @@ object SelfHealWatchdog {
 
     private const val CHECK_MS = 2 * 60_000L
     private const val KEY_LAST_RESTART = "heal_last_wakeword_restart"
+    private const val KEY_LAST_MCP_RESTART = "heal_last_mcp_restart"
+    private const val KEY_MCP_HEAL_ENABLED = "heal_mcp_enabled"
     private const val MIN_RESTART_GAP_MS = 5 * 60_000L
+    private const val MCP_HOST = "127.0.0.1"
+    private const val MCP_PORT = 8765
+    private const val MCP_PROBE_TIMEOUT_MS = 2_000
+    private const val MCP_FAILS_BEFORE_HEAL = 2
+    private const val MCP_HOST_MODEL = "CPH2491"
 
     private var installed = false
+    private var consecutiveMcpFailures = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun install(context: Context) {
@@ -7720,8 +7735,79 @@ object SelfHealWatchdog {
         checkWakeWord(app)
         checkAccessibility(app)
         checkWirelessDebug(app)
+        checkTermuxMcp(app)
         checkMemory(app)
     }
+
+    /**
+     * Every 2 min (host OnePlus Nord 3 by default, or when enabled via JarvisPrefs):
+     * probe local Termux MCP server on 127.0.0.1:8765. After 2 consecutive failures
+     * (and respecting a 5-min cooldown), trigger Termux RunCommandService to run
+     * ~/termux-mcp/start.sh — reviving both a crashed server.py and a killed Termux process.
+     */
+    private fun checkTermuxMcp(app: Context) {
+        val defaultOn = Build.MODEL.equals(MCP_HOST_MODEL, ignoreCase = true)
+        if (!JarvisPrefs.getBoolean(KEY_MCP_HEAL_ENABLED, defaultOn)) return
+        if (!isPackageInstalled(app, "com.termux")) return
+
+        if (isTcpPortOpen(MCP_HOST, MCP_PORT, MCP_PROBE_TIMEOUT_MS)) {
+            consecutiveMcpFailures = 0
+            return
+        }
+
+        consecutiveMcpFailures += 1
+        if (consecutiveMcpFailures < MCP_FAILS_BEFORE_HEAL) return
+
+        val now = System.currentTimeMillis()
+        val last = JarvisPrefs.getLong(KEY_LAST_MCP_RESTART, 0L)
+        if (now - last < MIN_RESTART_GAP_MS) return
+        JarvisPrefs.putLong(KEY_LAST_MCP_RESTART, now)
+        consecutiveMcpFailures = 0
+
+        try {
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setClassName("com.termux", "com.termux.app.RunCommandService")
+                putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                putExtra(
+                    "com.termux.RUN_COMMAND_ARGUMENTS",
+                    arrayOf(
+                        "-lc",
+                        "bash /data/data/com.termux/files/home/termux-mcp/start.sh >> /data/data/com.termux/files/home/termux-mcp/heal.log 2>&1"
+                    )
+                )
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home/termux-mcp")
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+                putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
+            }
+            androidx.core.content.ContextCompat.startForegroundService(app, intent)
+            EventLog.add(EventType.SERVICE, "Termux MCP auto-heal triggered")
+            AnnouncementEngine.announce(
+                "Termux MCP server was down, Sir. Triggered auto-heal.",
+                AnnouncePriority.LOW, "heal_mcp"
+            )
+        } catch (e: Exception) {
+            EventLog.add(EventType.SERVICE, "Termux MCP auto-heal failed", e.message ?: "")
+        }
+    }
+
+    private fun isTcpPortOpen(host: String, port: Int, timeoutMs: Int): Boolean =
+        try {
+            Socket().use { it.connect(InetSocketAddress(host, port), timeoutMs) }
+            true
+        } catch (_: Exception) {
+            false
+        }
+
+    private fun isPackageInstalled(context: Context, pkg: String): Boolean =
+        try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
 
     /** Every 2 min: if Android turned Wireless debugging off, switch it back on (needs WRITE_SECURE_SETTINGS). */
     private fun checkWirelessDebug(app: Context) {

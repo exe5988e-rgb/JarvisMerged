@@ -546,6 +546,8 @@ android {
     <!-- Granted once via adb (pm grant com.jarvismini android.permission.WRITE_SECURE_SETTINGS) so
          AccessibilityRepair can re-enable Jarvis's accessibility services if Android drops them. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Allows SelfHealWatchdog to revive Termux and ~/termux-mcp/start.sh via RunCommandService. -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -579,8 +581,6 @@ android {
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
 
 // ... FILE TRUNCATED ...
 
@@ -3300,6 +3300,9 @@ package com.jarvismini.heal
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Debug
 import android.os.Process
 import com.jarvismini.core.JarvisPrefs
@@ -3314,6 +3317,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
  * Spec section 8: Self-Healing System.
@@ -3331,21 +3336,16 @@ object SelfHealWatchdog {
 
     private const val CHECK_MS = 2 * 60_000L
     private const val KEY_LAST_RESTART = "heal_last_wakeword_restart"
+    private const val KEY_LAST_MCP_RESTART = "heal_last_mcp_restart"
+    private const val KEY_MCP_HEAL_ENABLED = "heal_mcp_enabled"
     private const val MIN_RESTART_GAP_MS = 5 * 60_000L
+    private const val MCP_HOST = "127.0.0.1"
+    private const val MCP_PORT = 8765
+    private const val MCP_PROBE_TIMEOUT_MS = 2_000
+    private const val MCP_FAILS_BEFORE_HEAL = 2
+    private const val MCP_HOST_MODEL = "CPH2491"
 
     private var installed = false
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    fun install(context: Context) {
-        if (installed) return
-        installed = true
-        val app = context.applicationContext
-        installGuardCheck(app)
-        scope.launch {
-            while (true) {
-                delay(CHECK_MS)
-                try { check(app) } catch (_: Exception) {}
-            }
 
 // ... FILE TRUNCATED ...
 
